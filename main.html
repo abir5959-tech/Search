@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>জেলা ভিত্তিক ভোটার সার্চ ইঞ্জিন</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f0f2f5;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            color: #1e293b;
+        }
+        .container {
+            max-width: 1050px;
+            width: 100%;
+            background: #ffffff;
+            border-radius: 20px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.06);
+            padding: 30px 36px;
+            margin-top: 16px;
+        }
+        h1 {
+            color: #0f172a;
+            font-weight: 700;
+            font-size: 26px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 2px;
+        }
+        .subtitle {
+            color: #475569;
+            margin-top: 0;
+            margin-bottom: 22px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid #e9ecf5;
+            font-size: 0.95rem;
+        }
+
+        /* ডিস্ট্রিক্ট সিলেক্টর */
+        .district-selector {
+            display: flex;
+            gap: 14px;
+            align-items: center;
+            margin-bottom: 24px;
+            background: #f8fafc;
+            padding: 14px 20px;
+            border-radius: 14px;
+            flex-wrap: wrap;
+            border: 1px solid #e2e8f0;
+        }
+        .district-selector label {
+            font-weight: 600;
+            color: #1e293b;
+            font-size: 15px;
+            white-space: nowrap;
+        }
+        .district-selector select {
+            flex: 1;
+            padding: 10px 16px;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            font-size: 15px;
+            background: #ffffff;
+            cursor: pointer;
+            min-width: 180px;
+            color: #0f172a;
+            outline: none;
+            transition: 0.2s;
+        }
+        .district-selector select:focus {
+            border-color: #4a6cf7;
+            box-shadow: 0 0 0 3px rgba(74,108,247,0.15);
+        }
+        .district-selector select:disabled {
+            background: #f1f5f9;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+        .district-status {
+            font-size: 13px;
+            padding: 6px 16px;
+            background: #e9ecf5;
+            border-radius: 30px;
+            color: #1e293b;
+            white-space: nowrap;
+            font-weight: 500;
+        }
+        .district-status.loaded { background: #d4edda; color: #155724; }
+        .district-status.error { background: #fee2e2; color: #991b1b; }
+        .district-status .spinner-sm {
+            display: inline-block;
+            width: 14px; height: 14px;
+            border: 2px solid #cbd5e1;
+            border-radius: 50%;
+            border-top-color: #4a6cf7;
+            animation: spin 0.6s linear infinite;
+            vertical-align: middle;
+            margin-right: 5px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .search-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+            margin: 16px 0 18px 0;
+        }
+        .search-group { display: flex; flex-direction: column; }
+        .search-group label {
+            font-size: 14px; font-weight: 600;
+            color: #334155; margin-bottom: 4px;
+        }
+        .search-group input {
+            padding: 11px 16px;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            font-size: 15px;
+            transition: 0.2s;
+            outline: none;
+            background: #ffffff;
+            color: #0f172a;
+            width: 100%;
+        }
+        .search-group input:focus {
+            border-color: #4a6cf7;
+            box-shadow: 0 0 0 3px rgba(74,108,247,0.12);
+        }
+        .search-group input::placeholder { color: #94a3b8; }
+        .search-group input:disabled {
+            background: #f1f5f9;
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+        .search-group.full-width { grid-column: 1 / -1; }
+
+        .search-actions {
+            display: flex; gap: 12px;
+            margin-top: 4px; flex-wrap: wrap;
+        }
+        .search-actions button {
+            padding: 13px 32px; border: none;
+            border-radius: 12px; font-size: 16px;
+            font-weight: 600; cursor: pointer;
+            transition: 0.2s; flex: 1;
+        }
+        .search-actions .search-btn {
+            background: #4a6cf7; color: #fff;
+            box-shadow: 0 4px 12px rgba(74,108,247,0.2);
+        }
+        .search-actions .search-btn:hover:not(:disabled) {
+            background: #3b5de7; transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(74,108,247,0.25);
+        }
+        .search-actions .search-btn:disabled {
+            background: #a0aec0; cursor: not-allowed; box-shadow: none;
+        }
+        .search-actions .clear-btn {
+            background: #e2e8f0; color: #1e293b; flex: 0.5;
+        }
+        .search-actions .clear-btn:hover:not(:disabled) { background: #cbd5e1; }
+        .search-actions .clear-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .loading {
+            text-align: center; color: #64748b;
+            padding: 30px; display: none;
+        }
+        .loading .spinner {
+            display: inline-block;
+            width: 24px; height: 24px;
+            border: 3px solid #e2e8f0;
+            border-radius: 50%;
+            border-top-color: #4a6cf7;
+            animation: spin 0.6s linear infinite;
+            margin-right: 10px; vertical-align: middle;
+        }
+
+        #results { margin-top: 20px; }
+        .no-results {
+            text-align: center; color: #64748b;
+            padding: 40px 20px; background: #f8fafc;
+            border-radius: 14px; border: 1px dashed #dde2ea;
+            font-size: 15px;
+        }
+        .no-results.left-align {
+            text-align: left;
+            max-width: 680px;
+            margin: 0 auto;
+            line-height: 1.8;
+        }
+        .no-results code {
+            background: #fef2f2;
+            padding: 2px 8px;
+            border-radius: 5px;
+            font-size: 13px;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+        }
+        .no-results .green-code {
+            background: #f0fdf4;
+            color: #16a34a;
+            border-color: #bbf7d0;
+        }
+        .no-results pre {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 16px 20px;
+            border-radius: 10px;
+            font-size: 13px;
+            overflow-x: auto;
+            margin: 12px 0;
+            line-height: 1.7;
+            border: 1px solid #334155;
+        }
+        .no-results pre .cm { color: #64748b; }
+        .no-results pre .ky { color: #7dd3fc; }
+        .no-results pre .st { color: #86efac; }
+        .no-results pre .hi { color: #fbbf24; font-weight: 700; }
+
+        .result-item {
+            background: #ffffff;
+            border-radius: 16px;
+            padding: 22px 26px;
+            margin-bottom: 18px;
+            border: 1px solid #e9ecf5;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+            transition: 0.15s;
+            position: relative;
+        }
+        .result-item:hover {
+            border-color: #cbd5e1;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.04);
+        }
+        .result-item.dob-top { border-left: 4px solid #f59e0b; }
+        .result-item.word-match { border-left: 4px solid #3b82f6; }
+
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #eef2f6;
+            padding-bottom: 12px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .result-header-left {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+        .result-serial {
+            background: #4a6cf7; color: #fff;
+            font-weight: 700; font-size: 14px;
+            width: 34px; height: 34px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center; justify-content: center;
+            flex-shrink: 0;
+        }
+        .result-name {
+            font-size: 20px; font-weight: 700; color: #0f172a;
+        }
+        .tick-mark {
+            color: #2563eb; font-size: 22px;
+            line-height: 1; margin-right: 4px;
+        }
+        .match-badges {
+            display: flex; gap: 6px;
+            flex-wrap: wrap; width: 100%; margin-top: 2px;
+        }
+        .match-badge {
+            padding: 3px 12px; border-radius: 20px;
+            font-size: 11px; font-weight: 600; white-space: nowrap;
+        }
+        .match-badge.dob {
+            background: #fef3c7; color: #92400e; border: 1px solid #fde68a;
+        }
+        .match-badge.name {
+            background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd;
+        }
+        .match-badge.father {
+            background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7;
+        }
+        .match-badge.mother {
+            background: #fce7f3; color: #9d174d; border: 1px solid #f9a8d4;
+        }
+        .match-badge.address {
+            background: #f3e8ff; color: #6b21a8; border: 1px solid #c4b5fd;
+        }
+
+        .result-details {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px 28px; font-size: 14px;
+        }
+        .result-details .detail-item {
+            display: flex; padding: 5px 0;
+            border-bottom: 1px solid #f1f5f9;
+            align-items: baseline;
+        }
+        .result-details .detail-label {
+            font-weight: 600; color: #475569;
+            min-width: 100px; font-size: 13px;
+        }
+        .result-details .detail-value {
+            color: #0f172a; word-break: break-word;
+        }
+        .detail-full { grid-column: span 2; }
+
+        .result-actions {
+            margin-top: 16px; display: flex;
+            gap: 10px; flex-wrap: wrap;
+            align-items: center;
+            border-top: 1px solid #eef2f6;
+            padding-top: 14px;
+        }
+        .result-actions button {
+            padding: 8px 20px; border: none;
+            border-radius: 8px; font-size: 13px;
+            font-weight: 600; cursor: pointer;
+            transition: 0.2s;
+            display: inline-flex;
+            align-items: center; gap: 6px;
+            background: #f1f5f9; color: #1e293b;
+        }
+        .result-actions button:hover { background: #e2e8f0; }
+        .result-actions .download-btn {
+            background: #d4edda; color: #155724;
+        }
+        .result-actions .download-btn:hover:not(:disabled) { background: #b7e0c3; }
+        .result-actions .download-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .result-json {
+            background: #f1f5f9; color: #0f172a;
+            padding: 12px 16px; border-radius: 10px;
+            font-size: 12px; font-family: 'Courier New', monospace;
+            overflow-x: auto; max-height: 200px;
+            overflow-y: auto; white-space: pre-wrap;
+            word-break: break-all; margin-top: 10px;
+            display: none; border: 1px solid #e2e8f0;
+        }
+        .result-json.show { display: block; }
+
+        #stats {
+            margin-top: 16px; color: #64748b;
+            font-size: 14px; text-align: center;
+        }
+        .show-more-wrap {
+            text-align: center; margin-top: 20px;
+            padding-top: 16px; border-top: 1px dashed #e2e8f0;
+        }
+        .show-more-btn {
+            padding: 12px 40px;
+            background: linear-gradient(135deg, #4a6cf7, #6366f1);
+            border: none; border-radius: 40px;
+            color: #ffffff; font-size: 15px;
+            font-weight: 600; cursor: pointer;
+            transition: 0.25s;
+            box-shadow: 0 4px 14px rgba(74,108,247,0.25);
+        }
+        .show-more-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(74,108,247,0.35);
+        }
+        .show-more-btn:disabled {
+            opacity: 0.4; cursor: not-allowed;
+            background: #94a3b8; box-shadow: none; transform: none;
+        }
+        .result-item.new-item {
+            animation: fadeSlideIn 0.35s ease-out;
+        }
+        @keyframes fadeSlideIn {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        #downloadContainer {
+            position: fixed; left: -9999px; top: 0;
+            width: 700px; background: #ffffff;
+            padding: 20px; z-index: -1;
+            opacity: 0; pointer-events: none;
+        }
+        .result-item.download-mode {
+            background: #ffffff !important;
+            border: 1px solid #dde2ea !important;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.08) !important;
+            padding: 24px 28px !important; margin: 0 !important;
+            border-radius: 16px !important;
+            width: 100% !important; max-width: 700px !important;
+            position: relative; border-left: none !important;
+        }
+        .result-item.download-mode .result-header { border-bottom-color: #eef2f6 !important; }
+        .result-item.download-mode .result-details .detail-item { border-bottom-color: #f1f5f9 !important; }
+        .result-item.download-mode .result-actions { display: none !important; }
+        .result-item.download-mode .match-badges { display: none !important; }
+        .qr-code-container {
+            position: absolute; top: 12px; right: 12px;
+            width: 110px; height: 110px;
+            background: #ffffff; padding: 4px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            border: 1px solid #e9ecf5;
+            display: flex; align-items: center;
+            justify-content: center; z-index: 5; overflow: hidden;
+        }
+        .qr-code-container img {
+            width: 100% !important; height: 100% !important;
+            object-fit: contain; display: block;
+        }
+
+        @media (max-width: 768px) {
+            body { padding: 12px; }
+            .container { padding: 20px 18px; }
+            .search-grid { grid-template-columns: 1fr; }
+            .search-group.full-width { grid-column: 1; }
+            .result-details { grid-template-columns: 1fr; }
+            .detail-full { grid-column: span 1; }
+            .district-selector { flex-direction: column; align-items: stretch; gap: 10px; }
+            .result-header { flex-direction: column; align-items: flex-start; }
+            .result-header-left { width: 100%; justify-content: space-between; }
+            .result-item { padding: 18px 20px; }
+            .result-item.download-mode { padding: 20px !important; max-width: 100% !important; }
+            #downloadContainer { width: 100% !important; max-width: 700px; }
+            .search-actions { flex-direction: column; }
+            .search-actions .clear-btn { flex: 1; }
+            .qr-code-container { width: 80px; height: 80px; top: 8px; right: 8px; }
+        }
+        @media (max-width: 480px) {
+            .container { padding: 14px 12px; }
+            h1 { font-size: 20px; }
+            .result-name { font-size: 17px; }
+            .result-details .detail-label { min-width: 70px; font-size: 12px; }
+            .qr-code-container { width: 70px; height: 70px; top: 6px; right: 6px; }
+            .match-badges { gap: 4px; }
+            .match-badge { font-size: 10px; padding: 2px 8px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>🗳️ ভোটার সার্চ ইঞ্জিন</h1>
+        <div class="subtitle">জেলা সিলেক্ট করুন, তারপর নিচের যে কোনো বক্সে তথ্য দিয়ে সার্চ করুন</div>
+
+        <!-- জেলা সিলেক্টর -->
+        <div class="district-selector">
+            <label for="districtSelect">📌 জেলা :</label>
+            <select id="districtSelect" disabled>
+                <option value="">-- জেলার তালিকা লোড হচ্ছে --</option>
+            </select>
+            <span id="statusBadge" class="district-status">
+                <span class="spinner-sm"></span> লোড হচ্ছে...
+            </span>
+        </div>
+
+        <div class="search-grid">
+            <div class="search-group">
+                <label for="inputName">📛 নাম</label>
+                <input type="text" id="inputName" placeholder="যেমন: আব্দুল বারী" disabled>
+            </div>
+            <div class="search-group">
+                <label for="inputFather">👨 পিতার নাম</label>
+                <input type="text" id="inputFather" placeholder="যেমন: মজিদ" disabled>
+            </div>
+            <div class="search-group">
+                <label for="inputMother">👩 মাতার নাম</label>
+                <input type="text" id="inputMother" placeholder="যেমন: নূর খাতুন" disabled>
+            </div>
+            <div class="search-group">
+                <label for="inputDob">🎂 জন্ম তারিখ</label>
+                <input type="text" id="inputDob" placeholder="যেমন: ০৮/০৩/১৯৭২" disabled>
+            </div>
+            <div class="search-group full-width">
+                <label for="inputAddress">📍 ঠিকানা</label>
+                <input type="text" id="inputAddress" placeholder="যেমন: কামরাঙ্গীর চর, ঢাকা" disabled>
+            </div>
+        </div>
+
+        <div class="search-actions">
+            <button class="search-btn" id="searchBtn" onclick="performSearch()" disabled>🔍 খুঁজুন</button>
+            <button class="clear-btn" id="clearBtn" onclick="clearAll()" disabled>🔄 ক্লিয়ার</button>
+        </div>
+
+        <div id="loading" class="loading"><span class="spinner"></span> সার্চ হচ্ছে...</div>
+        <div id="results"></div>
+        <div id="stats" class="stats"></div>
+    </div>
+
+    <div id="downloadContainer"></div>
+
+    <script>
+        // ===== কনস্ট্যান্ট =====
+        const FIRST_PAGE = 15;
+        const MORE_PAGE = 10;
+        const MAX_RESULTS = 60;
+        const DATA_FOLDER = 'data'; // Flask এর /data/ রুট এই পাথ ধরে সার্ভ করে
+
+        // ===== স্টেট =====
+        let voterData = [];
+        let allScoredResults = [];
+        let displayCount = 0;
+        let resultIdCounter = 0;
+
+        // ===== DOM =====
+        const districtSelect = document.getElementById('districtSelect');
+        const inputName = document.getElementById('inputName');
+        const inputFather = document.getElementById('inputFather');
+        const inputMother = document.getElementById('inputMother');
+        const inputDob = document.getElementById('inputDob');
+        const inputAddress = document.getElementById('inputAddress');
+        const searchBtn = document.getElementById('searchBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const resultsDiv = document.getElementById('results');
+        const loadingDiv = document.getElementById('loading');
+        const statsDiv = document.getElementById('stats');
+        const statusBadge = document.getElementById('statusBadge');
+        const downloadContainer = document.getElementById('downloadContainer');
+
+        // ===== ইনিশিয়ালাইজ — জেলার তালিকা ফেচ =====
+        window.onload = function() {
+            fetchDistricts();
+            [inputName, inputFather, inputMother, inputDob, inputAddress].forEach(inp => {
+                inp.addEventListener('keypress', (e) => { if (e.key === 'Enter') performSearch(); });
+            });
+        };
+
+        // ================================================================
+        //  জেলার তালিকা ফেচ — json/ ফোল্ডারের .json ফাইল গুলোর নাম
+        // ================================================================
+        async function fetchDistricts() {
+            try {
+                const res = await fetch('/api/districts');
+                const districts = await res.json();
+
+                if (!Array.isArray(districts) || districts.length === 0) {
+                    districtSelect.innerHTML = '<option value="">-- কোনো জেলা পাওয়া যায়নি --</option>';
+                    statusBadge.className = 'district-status error';
+                    statusBadge.textContent = '❌ json/ ফোল্ডারে কোনো .json ফাইল নেই';
+                    return;
+                }
+
+                districtSelect.innerHTML = '<option value="">-- জেলা সিলেক্ট করুন --</option>';
+                districts.forEach(name => {
+                    const opt = document.createElement('option');
+                    opt.value = name;
+                    opt.textContent = name;
+                    districtSelect.appendChild(opt);
+                });
+
+                districtSelect.disabled = false;
+                statusBadge.className = 'district-status';
+                statusBadge.textContent = `✅ ${districts.length} টি জেলা পাওয়া গেছে`;
+
+            } catch(err) {
+                districtSelect.innerHTML = '<option value="">-- এরর --</option>';
+                statusBadge.className = 'district-status error';
+                statusBadge.textContent = '❌ সার্ভারে সমস্যা';
+                console.error(err);
+            }
+        }
+
+        // ================================================================
+        //  জেলা সিলেক্ট চেঞ্জ — অটো লোড
+        // ================================================================
+        districtSelect.addEventListener('change', async function() {
+            const district = this.value;
+
+            // ডিসিলেক্ট করলে রিসেট
+            if (!district) {
+                statusBadge.className = 'district-status';
+                statusBadge.textContent = '✅ জেলা সিলেক্ট করুন';
+                setInputsDisabled(true);
+                voterData = [];
+                allScoredResults = [];
+                displayCount = 0;
+                resultsDiv.innerHTML = '<div class="no-results">🔍 উপরে থেকে একটি জেলা সিলেক্ট করুন।</div>';
+                statsDiv.textContent = '';
+                return;
+            }
+
+            const filePath = `${DATA_FOLDER}/${district}.json`;
+
+            statusBadge.className = 'district-status';
+            statusBadge.innerHTML = `<span class="spinner-sm"></span> ${district} লোড হচ্ছে...`;
+            setInputsDisabled(true);
+            districtSelect.disabled = true;
+            voterData = [];
+            allScoredResults = [];
+            displayCount = 0;
+            resultsDiv.innerHTML = `<div class="no-results">⏳ <code class="green-code">${escapeHtml(filePath)}</code> থেকে ডেটা লোড হচ্ছে...</div>`;
+            statsDiv.textContent = '';
+
+            try {
+                const response = await fetch(filePath);
+
+                if (!response.ok) {
+                    showFetchError(district, filePath, response.status, response.statusText);
+                    districtSelect.disabled = false;
+                    return;
+                }
+
+                const data = await response.json();
+                let voters = extractVoters(data);
+
+                if (voters.length === 0) {
+                    showEmptyError(district, filePath, data);
+                    districtSelect.disabled = false;
+                    return;
+                }
+
+                // সফল!
+                voterData = voters;
+                statusBadge.className = 'district-status loaded';
+                statusBadge.textContent = `✅ ${district} — ${voters.length} জন ভোটার লোড হয়েছে`;
+                setInputsDisabled(false);
+                districtSelect.disabled = false;
+                inputName.focus();
+                resultsDiv.innerHTML = '<div class="no-results">🔍 এখন উপরের বক্সগুলোতে তথ্য দিয়ে সার্চ করুন।</div>';
+                statsDiv.textContent = '';
+
+            } catch(err) {
+                showFetchError(district, filePath, 'ERR', err.message);
+                districtSelect.disabled = false;
+            }
+        });
+
+        // ===== ভোটার অ্যারে এক্সট্র্যাক্ট =====
+        function extractVoters(data) {
+            if (Array.isArray(data)) {
+                if (data.length > 0 && data[0] && (data[0].name || data[0].voter_no || data[0].birth_date)) {
+                    return data;
+                }
+                return [];
+            }
+            if (typeof data === 'object' && data !== null) {
+                const keys = ['voters', 'data', 'results', 'records', 'items', 'voterList', 'voter_list', 'voters_data'];
+                for (const k of keys) {
+                    if (Array.isArray(data[k]) && data[k].length > 0 && data[k][0] && (data[k][0].name || data[k][0].voter_no)) {
+                        return data[k];
+                    }
+                }
+                for (const k of Object.keys(data)) {
+                    if (Array.isArray(data[k]) && data[k].length > 0 && data[k][0] && (data[k][0].name || data[k][0].voter_no)) {
+                        return data[k];
+                    }
+                }
+            }
+            return [];
+        }
+
+        // ===== ফেচ এরর =====
+        function showFetchError(district, filePath, status, statusText) {
+            statusBadge.className = 'district-status error';
+            statusBadge.textContent = '❌ ফাইল পাওয়া যায়নি';
+            setInputsDisabled(true);
+            voterData = [];
+
+            let hint = '';
+            if (status === 404) {
+                hint = `<p style="margin-top:12px;">🔧 <strong>সমাধান:</strong></p>
+                    <p style="margin:6px 0;">১. <code>json/</code> ফোল্ডারে <code>${escapeHtml(district)}.json</code> ফাইলটি আছে কিনা চেক করুন</p>
+                    <p style="margin:6px 0;">২. ফাইলের নামে বাড়তি স্পেস বা ভুল বানান নেই তা নিশ্চিত করুন</p>
+                    <pre><span class="cm">// ফোল্ডার স্ট্রাকচার:</span>
+your-project/
+├── app.py
+├── templates/
+│   └── index.html
+└── json/
+    └── <span class="hi">${escapeHtml(district)}.json</span>  <span class="cm">← এই ফাইল দরকার</span></pre>`;
+            } else {
+                hint = `<p style="margin-top:10px; color:#64748b;">HTTP এরর: ${status} ${escapeHtml(statusText)}</p>`;
+            }
+
+            resultsDiv.innerHTML = `
+                <div class="no-results left-align">
+                    <p style="font-size:17px; color:#dc2626; margin-bottom:8px;">❌ <strong>${escapeHtml(filePath)}</strong> লোড করা যায়নি</p>
+                    <p>স্ট্যাটাস: <strong>${status} ${escapeHtml(statusText)}</strong></p>
+                    ${hint}
+                </div>
+            `;
+        }
+
+        // ===== খালি ডেটা এরর =====
+        function showEmptyError(district, filePath, rawData) {
+            statusBadge.className = 'district-status error';
+            statusBadge.textContent = '❌ ডেটা নেই';
+            setInputsDisabled(true);
+            voterData = [];
+
+            const sample = typeof rawData === 'object' ? Object.keys(rawData).join(', ') : String(rawData).substring(0, 100);
+
+            resultsDiv.innerHTML = `
+                <div class="no-results left-align">
+                    <p style="font-size:17px; color:#dc2626; margin-bottom:8px;">❌ ফাইল পাওয়া গেছে কিন্তু ভোটার ডেটা নেই</p>
+                    <p>ফাইল: <code>${escapeHtml(filePath)}</code></p>
+                    <p style="margin-top:6px;">পাওয়া কী: <strong>${escapeHtml(sample) || 'খালি'}</strong></p>
+                    <p style="margin-top:14px;">🔧 <strong>JSON ফাইল এভাবে হতে হবে:</strong></p>
+                    <pre>[
+  {
+    <span class="ky">"name"</span>: <span class="st">"পরিনা বেগম"</span>,
+    <span class="ky">"voter_no"</span>: <span class="st">"২৬১৯০৮২৫৭২০২"</span>,
+    <span class="ky">"father_name"</span>: <span class="st">"মোঃ মজিদ"</span>,
+    <span class="ky">"mother_name"</span>: <span class="st">"মজিদ"</span>,
+    <span class="ky">"profession"</span>: <span class="st">"গৃহিণী"</span>,
+    <span class="ky">"birth_date"</span>: <span class="st">"২৭/০৭/১৯৮২"</span>,
+    <span class="ky">"address"</span>: <span class="st">"মাষ্টার আফরিন সড়ক, ঢাকা"</span>
+  }
+]</pre>
+                    <p style="margin-top:8px; color:#64748b; font-size:13px;">💡 কনসোলে ফাইলের কন্টেন্ট দেখুন।</p>
+                </div>
+            `;
+
+            console.log('===== JSON কন্টেন্ট (ডিবাগ) =====');
+            console.log('ফাইল:', filePath, '| টাইপ:', Array.isArray(rawData) ? 'Array' : typeof rawData);
+            console.log(rawData);
+            console.log('====================================');
+        }
+
+        function setInputsDisabled(disabled) {
+            [inputName, inputFather, inputMother, inputDob, inputAddress].forEach(inp => inp.disabled = disabled);
+            searchBtn.disabled = disabled;
+            clearBtn.disabled = disabled;
+        }
+
+        function clearAll() {
+            inputName.value = '';
+            inputFather.value = '';
+            inputMother.value = '';
+            inputDob.value = '';
+            inputAddress.value = '';
+            allScoredResults = [];
+            displayCount = 0;
+            resultsDiv.innerHTML = '<div class="no-results">🔍 ফিল্ড ক্লিয়ার করা হয়েছে। নতুন সার্চ দিন।</div>';
+            statsDiv.textContent = '';
+            inputName.focus();
+        }
+
+        // ===== নরমালাইজ =====
+        function normalize(str) {
+            if (!str) return '';
+            const bd = '০১২৩৪৫৬৭৮৯';
+            let r = '';
+            for (let i = 0; i < str.length; i++) {
+                const idx = bd.indexOf(str[i]);
+                r += idx !== -1 ? idx.toString() : str[i];
+            }
+            return r.replace(/\s+/g, ' ').trim().toLowerCase();
+        }
+
+        // ===== স্কোরিং =====
+        function scoreVoter(voter, inputs) {
+            let score = 0;
+            let matches = { dob: false, name: false, father: false, mother: false, address: false };
+            let matchTypes = { dob: 'none', name: 'none', father: 'none', mother: 'none', address: 'none' };
+
+            if (inputs.dob && voter.birth_date) {
+                if (normalize(inputs.dob) === normalize(voter.birth_date)) {
+                    score += 100000; matches.dob = true; matchTypes.dob = 'exact';
+                }
+            }
+
+            if (inputs.name && voter.name) {
+                const iw = inputs.name.split(/\s+/).filter(w => w.length > 1);
+                const tw = voter.name.split(/\s+/).filter(w => w.length > 0);
+                const tn = normalize(voter.name);
+                let exW = false, sub = false, pre = false;
+                iw.forEach(w => {
+                    const nw = normalize(w);
+                    if (!nw) return;
+                    if (tw.some(t => normalize(t) === nw)) { score += 50000; exW = true; }
+                    else if (tn.includes(nw)) { score += 15000; sub = true; }
+                    else if (nw.length >= 3) {
+                        const p = nw.substring(0, Math.min(3, nw.length));
+                        if (tw.some(t => normalize(t).startsWith(p))) { score += 5000; pre = true; }
+                    }
+                });
+                if (tn.includes(normalize(inputs.name))) { score += 8000; sub = true; }
+                if (exW) { matches.name = true; matchTypes.name = 'exact'; }
+                else if (sub) { matches.name = true; matchTypes.name = 'substring'; }
+                else if (pre) { matches.name = true; matchTypes.name = 'similar'; }
+            }
+
+            if (inputs.father && voter.father_name) {
+                const iw = inputs.father.split(/\s+/).filter(w => w.length > 1);
+                const tw = voter.father_name.split(/\s+/).filter(w => w.length > 0);
+                const tn = normalize(voter.father_name);
+                let exW = false, sub = false, pre = false;
+                iw.forEach(w => {
+                    const nw = normalize(w);
+                    if (!nw) return;
+                    if (tw.some(t => normalize(t) === nw)) { score += 40000; exW = true; }
+                    else if (tn.includes(nw)) { score += 12000; sub = true; }
+                    else if (nw.length >= 3) {
+                        const p = nw.substring(0, Math.min(3, nw.length));
+                        if (tw.some(t => normalize(t).startsWith(p))) { score += 4000; pre = true; }
+                    }
+                });
+                if (tn.includes(normalize(inputs.father))) { score += 6000; sub = true; }
+                if (exW) { matches.father = true; matchTypes.father = 'exact'; }
+                else if (sub) { matches.father = true; matchTypes.father = 'substring'; }
+                else if (pre) { matches.father = true; matchTypes.father = 'similar'; }
+            }
+
+            if (inputs.mother && voter.mother_name) {
+                const iw = inputs.mother.split(/\s+/).filter(w => w.length > 1);
+                const tw = voter.mother_name.split(/\s+/).filter(w => w.length > 0);
+                const tn = normalize(voter.mother_name);
+                let exW = false, sub = false, pre = false;
+                iw.forEach(w => {
+                    const nw = normalize(w);
+                    if (!nw) return;
+                    if (tw.some(t => normalize(t) === nw)) { score += 30000; exW = true; }
+                    else if (tn.includes(nw)) { score += 9000; sub = true; }
+                    else if (nw.length >= 3) {
+                        const p = nw.substring(0, Math.min(3, nw.length));
+                        if (tw.some(t => normalize(t).startsWith(p))) { score += 3000; pre = true; }
+                    }
+                });
+                if (tn.includes(normalize(inputs.mother))) { score += 4000; sub = true; }
+                if (exW) { matches.mother = true; matchTypes.mother = 'exact'; }
+                else if (sub) { matches.mother = true; matchTypes.mother = 'substring'; }
+                else if (pre) { matches.mother = true; matchTypes.mother = 'similar'; }
+            }
+
+            if (inputs.address && voter.address) {
+                const iw = inputs.address.split(/[\s,।\n]+/).filter(w => w.length > 1);
+                const tn = normalize(voter.address);
+                let am = false;
+                iw.forEach(w => { if (tn.includes(normalize(w))) { score += 2000; am = true; } });
+                if (am) { matches.address = true; matchTypes.address = 'substring'; }
+            }
+
+            return { score, matches, matchTypes };
+        }
+
+        // ===== ম্যাচ ব্যাজ =====
+        function getMatchBadges(matches, matchTypes) {
+            let b = '';
+            if (matches.dob) b += '<span class="match-badge dob">📅 জন্ম তারিখ এক্সাক্ট মিল</span>';
+            if (matches.name) {
+                const l = matchTypes.name === 'exact' ? 'নাম মিলেছে' : matchTypes.name === 'substring' ? 'নাম কিছুটা মিলেছে' : 'নাম সিমিলার';
+                b += `<span class="match-badge name">📛 ${l}</span>`;
+            }
+            if (matches.father) {
+                const l = matchTypes.father === 'exact' ? 'পিতা মিলেছে' : matchTypes.father === 'substring' ? 'পিতা কিছুটা মিলেছে' : 'পিতা সিমিলার';
+                b += `<span class="match-badge father">👨 ${l}</span>`;
+            }
+            if (matches.mother) {
+                const l = matchTypes.mother === 'exact' ? 'মাতা মিলেছে' : matchTypes.mother === 'substring' ? 'মাতা কিছুটা মিলেছে' : 'মাতা সিমিলার';
+                b += `<span class="match-badge mother">👩 ${l}</span>`;
+            }
+            if (matches.address) b += '<span class="match-badge address">📍 ঠিকানা মিলেছে</span>';
+            return b;
+        }
+
+        // ===== সার্চ =====
+        function performSearch() {
+            const name = inputName.value.trim();
+            const father = inputFather.value.trim();
+            const mother = inputMother.value.trim();
+            const dob = inputDob.value.trim();
+            const address = inputAddress.value.trim();
+
+            if (!name && !father && !mother && !dob && !address) {
+                resultsDiv.innerHTML = `<div class="no-results">⚠️ দয়া করে অন্তত একটি বক্সে তথ্য দিন।</div>`;
+                statsDiv.textContent = '';
+                return;
+            }
+            if (voterData.length === 0) {
+                resultsDiv.innerHTML = `<div class="no-results">⚠️ ভোটার ডেটা লোড হয়নি। আগে জেলা সিলেক্ট করুন।</div>`;
+                statsDiv.textContent = '';
+                return;
+            }
+
+            const inputs = { name, father, mother, dob, address };
+            loadingDiv.style.display = 'block';
+            resultsDiv.innerHTML = '';
+            statsDiv.textContent = '';
+
+            setTimeout(() => {
+                const scored = voterData.map(voter => {
+                    const { score, matches, matchTypes } = scoreVoter(voter, inputs);
+                    return { ...voter, score, matches, matchTypes };
+                });
+
+                const filtered = scored.filter(item => item.score > 0);
+                filtered.sort((a, b) => b.score - a.score);
+                allScoredResults = filtered.slice(0, MAX_RESULTS);
+                displayCount = Math.min(FIRST_PAGE, allScoredResults.length);
+
+                loadingDiv.style.display = 'none';
+
+                if (allScoredResults.length === 0) {
+                    const q = [name, father, mother, dob, address].filter(Boolean).join(', ');
+                    resultsDiv.innerHTML = `<div class="no-results">"${escapeHtml(q)}" এর জন্য কোনো ফলাফল পাওয়া যায়নি।</div>`;
+                    return;
+                }
+
+                resultIdCounter = 0;
+                renderVisibleResults(false);
+            }, 80);
+        }
+
+        // ===== রেন্ডার =====
+        function renderVisibleResults(isAppend) {
+            const visible = allScoredResults.slice(0, displayCount);
+            const total = allScoredResults.length;
+            if (!isAppend) {
+                let html = '';
+                visible.forEach((item, index) => { html += createResultCard(item, index, false); });
+                resultsDiv.innerHTML = html;
+            }
+            statsDiv.textContent = total >= MAX_RESULTS
+                ? `✅ সর্বোচ্চ ${MAX_RESULTS} টির মধ্যে ${displayCount} টি দেখানো হচ্ছে (মোট ${total}+ মিল)`
+                : `✅ মোট ${total} টি ফলাফলের মধ্যে ${displayCount} টি দেখানো হচ্ছে`;
+            updateShowMoreButton();
+        }
+
+        // ===== কার্ড =====
+        function createResultCard(item, index, animate) {
+            const uid = 'res-' + (++resultIdCounter);
+            const serial = index + 1;
+            const badges = getMatchBadges(item.matches, item.matchTypes);
+            let extraClass = '';
+            if (item.matches.dob) extraClass = 'dob-top';
+            else if (item.matchTypes.name === 'exact' || item.matchTypes.father === 'exact' || item.matchTypes.mother === 'exact') {
+                extraClass = 'word-match';
+            }
+            const animClass = animate ? ' new-item' : '';
+            return `
+                <div class="result-item ${extraClass}${animClass}" id="${uid}">
+                    <div class="result-header">
+                        <div class="result-header-left">
+                            <span class="result-serial">${serial}</span>
+                            <span class="result-name"><span class="tick-mark">✔️</span> ${escapeHtml(item.name || 'N/A')}</span>
+                            <div class="match-badges">${badges}</div>
+                        </div>
+                    </div>
+                    <div class="result-details">
+                        <div class="detail-item"><span class="detail-label">ভোটার নম্বর</span><span class="detail-value">${escapeHtml(item.voter_no || 'N/A')}</span></div>
+                        <div class="detail-item"><span class="detail-label">পিতার নাম</span><span class="detail-value">${escapeHtml(item.father_name || 'N/A')}</span></div>
+                        <div class="detail-item"><span class="detail-label">মাতার নাম</span><span class="detail-value">${escapeHtml(item.mother_name || 'N/A')}</span></div>
+                        <div class="detail-item"><span class="detail-label">পেশা</span><span class="detail-value">${escapeHtml(item.profession || 'N/A')}</span></div>
+                        <div class="detail-item"><span class="detail-label">জন্ম তারিখ</span><span class="detail-value">${escapeHtml(item.birth_date || 'N/A')}</span></div>
+                        <div class="detail-item detail-full"><span class="detail-label">ঠিকানা</span><span class="detail-value">${escapeHtml((item.address || 'N/A').replace(/\n/g, ', '))}</span></div>
+                    </div>
+                    <div class="result-actions">
+                        <button class="download-btn" onclick="downloadResultAsPng(this)">⬇️ PNG ডাউনলোড</button>
+                        <button class="json-toggle-btn" onclick="toggleJson(this)">📄 JSON দেখুন</button>
+                    </div>
+                    <div class="result-json">${escapeHtml(JSON.stringify({name:item.name,voter_no:item.voter_no,father_name:item.father_name,mother_name:item.mother_name,profession:item.profession,birth_date:item.birth_date,address:item.address},null,2))}</div>
+                </div>
+            `;
+        }
+
+        // ===== আরও দেখুন =====
+        function updateShowMoreButton() {
+            let wrap = document.querySelector('.show-more-wrap');
+            if (displayCount >= allScoredResults.length) { if (wrap) wrap.remove(); return; }
+            const remaining = allScoredResults.length - displayCount;
+            const willLoad = Math.min(MORE_PAGE, remaining, MAX_RESULTS - displayCount);
+            const html = `<button class="show-more-btn" onclick="showMore()">➕ আরও দেখুন (আর ${willLoad}টি, অবশিষ্ট ${remaining}টি)</button>`;
+            if (wrap) { wrap.innerHTML = html; }
+            else { wrap = document.createElement('div'); wrap.className = 'show-more-wrap'; wrap.innerHTML = html; resultsDiv.appendChild(wrap); }
+        }
+
+        function showMore() {
+            const prev = displayCount;
+            displayCount = Math.min(displayCount + MORE_PAGE, allScoredResults.length, MAX_RESULTS);
+            const wrap = document.querySelector('.show-more-wrap');
+            let html = '';
+            allScoredResults.slice(prev, displayCount).forEach((item, i) => { html += createResultCard(item, prev + i, true); });
+            if (wrap) wrap.insertAdjacentHTML('beforebegin', html);
+            else resultsDiv.insertAdjacentHTML('beforeend', html);
+            const total = allScoredResults.length;
+            statsDiv.textContent = total >= MAX_RESULTS
+                ? `✅ সর্বোচ্চ ${MAX_RESULTS} টির মধ্যে ${displayCount} টি দেখানো হচ্ছে (মোট ${total}+ মিল)`
+                : `✅ মোট ${total} টি ফলাফলের মধ্যে ${displayCount} টি দেখানো হচ্ছে`;
+            updateShowMoreButton();
+            const cards = resultsDiv.querySelectorAll('.result-item.new-item');
+            if (cards.length > 0) cards[0].scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        // ===== JSON টগল =====
+        function toggleJson(btn) {
+            const p = btn.closest('.result-item'); if (!p) return;
+            const j = p.querySelector('.result-json'); if (!j) return;
+            j.classList.toggle('show');
+            btn.textContent = j.classList.contains('show') ? '📄 JSON লুকান' : '📄 JSON দেখুন';
+        }
+
+        // ===== ডাউনলোড =====
+        function downloadResultAsPng(btn) {
+            const src = btn.closest('.result-item'); if (!src) return;
+            btn.disabled = true; btn.textContent = '⏳ প্রস্তুত...';
+
+            // Extract voter info from the result card
+            const dv = src.querySelectorAll('.detail-value');
+            const info = {
+                name: (src.querySelector('.result-name')?.textContent||'').replace('✔️','').trim(),
+                voterNo: dv[0]?.textContent||'N/A', father: dv[1]?.textContent||'N/A',
+                mother: dv[2]?.textContent||'N/A', profession: dv[3]?.textContent||'N/A',
+                birthDate: dv[4]?.textContent||'N/A', address: dv[5]?.textContent||'N/A'
+            };
+
+            // QR code data
+            const qrData = `নাম: ${info.name}\nপিতা: ${info.father}\nমাতা: ${info.mother}\nভোটার নম্বর: ${info.voterNo}\nপেশা: ${info.profession}\nজন্ম: ${info.birthDate}\nঠিকানা: ${info.address}`;
+            const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(qrData)}`;
+
+            // Build NID card HTML matching the new format
+            const cardHtml = `
+                <div style="width:760px;background:#fff;border:3px solid #222;font-family:'Noto Sans Bengali',sans-serif;">
+                    <div style="height:60px;display:flex;justify-content:center;align-items:center;border-bottom:3px solid #222;font-size:24px;color:#444;">
+                        Result by Abir /&nbsp;<b style="color:#000;font-weight:700;">ফলাফলের তথ্য</b>
+                    </div>
+                    <div style="display:flex;padding:18px 15px 25px;">
+                        <div style="width:200px;height:200px;border:2px solid #000;display:flex;justify-content:center;align-items:center;margin-right:22px;background:#fff;flex-shrink:0;">
+                            <img id="nid-qr-img" src="${qrSrc}" crossorigin="anonymous" style="width:180px;height:180px;object-fit:contain;">
+                        </div>
+                        <div style="flex:1;">
+                            <div style="display:flex;margin:18px 0;">
+                                <div style="width:120px;font-size:24px;color:#111;">নাম:</div>
+                                <div style="font-size:24px;font-weight:700;color:#111;">${escapeHtml(info.name)}</div>
+                            </div>
+                            <div style="display:flex;margin:18px 0;">
+                                <div style="width:120px;font-size:24px;color:#111;">পিতা:</div>
+                                <div style="font-size:24px;font-weight:700;color:#111;">${escapeHtml(info.father)}</div>
+                            </div>
+                            <div style="display:flex;margin:18px 0;">
+                                <div style="width:120px;font-size:24px;color:#111;">মাতা:</div>
+                                <div style="font-size:24px;font-weight:700;color:#111;">${escapeHtml(info.mother)}</div>
+                            </div>
+                            <div style="margin-top:10px;font-size:24px;">
+                                <b style="font-weight:700;">জন্ম তারিখ:</b> ${escapeHtml(info.birthDate)}
+                            </div>
+                            <div style="margin-top:10px;font-size:24px;">
+                                <b style="font-weight:700;">ভোটার নং:</b> ${escapeHtml(info.voterNo)}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Inject into hidden download container
+            downloadContainer.innerHTML = cardHtml;
+            const cardEl = downloadContainer.firstElementChild;
+            const qrImg = document.getElementById('nid-qr-img');
+
+            const doCapture = () => {
+                html2canvas(cardEl, {
+                    scale: 2.5, backgroundColor: '#ffffff',
+                    allowTaint: false, useCORS: true, logging: false,
+                    width: cardEl.scrollWidth, height: cardEl.scrollHeight
+                }).then(canvas => {
+                    const link = document.createElement('a');
+                    link.download = `nid-${Date.now()}.png`;
+                    link.href = canvas.toDataURL('image/png');
+                    link.click();
+                    downloadContainer.innerHTML = '';
+                    btn.disabled = false; btn.textContent = '⬇️ PNG ডাউনলোড';
+                }).catch(err => {
+                    console.error(err);
+                    downloadContainer.innerHTML = '';
+                    btn.disabled = false; btn.textContent = '⬇️ PNG ডাউনলোড';
+                    alert('ছবি তৈরি করতে সমস্যা হয়েছে।');
+                });
+            };
+
+            if (qrImg) {
+                if (qrImg.complete && qrImg.naturalWidth > 0) {
+                    doCapture();
+                } else {
+                    qrImg.onload = doCapture;
+                    qrImg.onerror = doCapture;
+                }
+            } else {
+                doCapture();
+            }
+        }
+
+                function escapeHtml(unsafe) {
+            if (!unsafe) return '';
+            return String(unsafe).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;");
+        }
+    </script>
+
+</body>
+</html>
